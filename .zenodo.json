@@ -1,0 +1,34 @@
+{
+  "title": "Unconditional arithmetic quantum unique ergodicity for spherical cusp forms on Sp_6 at full level",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "We propose a proof of unconditional arithmetic quantum unique ergodicity for full-level spherical Hecke-Maass cusp forms on the symplectic group of degree three. For normalized joint eigenfunctions of the invariant differential operators and the spherical Hecke algebras at all finite primes, the mass measures converge weakly to invariant probability as the Laplace eigenvalue tends to infinity. Every ordered frame limit has full mass and is Haar. The assertion includes repeated and zero spectral coordinates and requires neither bounds on finite Satake parameters nor exclusions of cuspidal packets. We control escape of mass by marking rational isotropic subspaces and comparing Hecke translates at different cusp heights. The same estimates exclude isotropic subspaces carried by a limiting measure. Conditional measures on expanding leaves relate arithmetic return estimates to unipotent invariance. When only one spectral coordinate moves, information from both time directions yields a rational symplectic plane in the absence of this invariance. We rule out such a plane by computing the second and fourth centered moments of three Hecke operators on the locus where its projector is integral.",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ],
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "publication_date": "2027-01-01",
+  "version": "1.0.0",
+  "keywords": [
+    "quantum unique ergodicity",
+    "symplectic group",
+    "Hecke-Maass cusp forms",
+    "homogeneous dynamics",
+    "Ratner theory"
+  ]
+}
