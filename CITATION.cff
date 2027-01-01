@@ -1,5 +1,7 @@
 cff-version: "1.2.0"
-message: "Please cite this release if you use the manuscript or its verification code."
+message: >-
+  Please cite the Zenodo preprint and the version of the verification code used.
+  The manuscript (main.pdf and main.tex) is licensed under CC BY 4.0. The verification code (verify.py), documentation and metadata are licensed under MIT.
 type: software
 title: "Unconditional arithmetic quantum unique ergodicity for spherical cusp forms on Sp_6 at full level"
 authors:
@@ -10,6 +12,43 @@ authors:
   - given-names: "Peiwei"
     family-names: "Wu"
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "1.0.0"
+version: "1.0.1"
 date-released: "2027-01-01"
+repository-code: "https://github.com/zxcipo753/unconditional-spherical-arithmetic-que-sp6"
 license: MIT
+preferred-citation:
+  type: unpublished
+  title: "Unconditional arithmetic quantum unique ergodicity for spherical cusp forms on Sp_6 at full level"
+  authors:
+    - given-names: "Qian"
+      family-names: "Peng"
+      orcid: "https://orcid.org/0009-0009-2486-2485"
+    - given-names: "Peiwei"
+      family-names: "Wu"
+      orcid: "https://orcid.org/0009-0008-3096-1669"
+  date-published: "2027-01-01"
+  version: "1.0.1"
+  year: 2027
+  doi: "10.5281/zenodo.25868321"
+  license: CC-BY-4.0
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25868322"
+    description: "Zenodo v1.0.0 version DOI for the preprint"
+  - type: doi
+    value: "10.5281/zenodo.25868321"
+    description: "Zenodo concept DOI for all versions"
+abstract: >-
+  Finite checks for the full-level spherical Sp_6 preprint. The proof
+  selects one of three Hecke operators at each auxiliary spectral point
+  using a variance lower bound and a relative fourth-moment bound.
+  The code checks the two-column comparisons and the scale choice on
+  finite inputs. Exact interpolation of both centered moments uses
+  the trivial Sp_4 factor for Z and additionally s = 0 for Y_2.
+keywords:
+  - "arithmetic quantum unique ergodicity"
+  - "Sp_6"
+  - "spherical Hecke-Maass cusp forms"
+  - "escape of mass"
+  - "homogeneous dynamics"
+  - "spherical Hecke algebra"

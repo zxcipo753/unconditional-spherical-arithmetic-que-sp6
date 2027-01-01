@@ -1,17 +1,110 @@
 #!/usr/bin/env python3
-"""Standalone finite checks of the proposed Sp6 argument. Uses exact arithmetic.
-No input files. Exit zero certifies only these tests, even with python -O.
+"""Source checks and exact finite calculations for the spherical Sp6 argument.
+Reads the adjacent main.tex. Exit zero certifies only these tests, even with -O.
+The interpolation identities concern the trivial Sp4 factor. The uniform
+spectral choice in Lemma 12.1 also uses analytic estimates and compactness.
 """
 from collections import Counter, defaultdict
 from fractions import Fraction as Q
-from itertools import combinations, product
-from math import comb
+from itertools import combinations, permutations, product
+from math import comb, isqrt
 from functools import lru_cache
+from pathlib import Path
+import re
 
 
 def check(ok, *where):
     if not ok:
         raise AssertionError(where)
+
+
+def check_manuscript(source):
+    """Match the printed conventions separately from the finite models below.
+
+    Tokens allow line wrapping but distinguish control words and signs. These
+    are local checks of the text, not a TeX interpreter or an analytic proof.
+    """
+    def tokens(s):
+        return ' '.join(re.findall(r'\\[a-zA-Z]+|\\.|[a-zA-Z]+|\d+|\S', s))
+
+    text = tokens(re.sub(r'(?<!\\)%[^\n]*', '', source))
+    groups = {
+        'mass and packets': (
+            r'\[\lambda=\mu(X),\qquad c=\sup\{s\ge0:\mu\ge s m_X\}.\]',
+            r'$\tr(\xi v)$ and use the dual Lebesgue measures $\dd v,\dd\xi$'
+            r' in trace-orthonormal coordinates',
+            r'\[J_h(g_0 k,\Ad(k^{-1})\xi)=J_h(g_0,\xi)\qquad(k\in K).\]',
+            r'$a_h=a+O(\sqrt h)$', r'$p_h=p_0+O(h)$',
+            r'$O(h^{(2g+1)/2})$',
+            r'\[p_h\# a_h-a_h\# p_h =\underbrace{p_h a_h-a_h p_h}_{0}'
+            r'+\frac{h}{\mathrm i}\{p_0,a\}+O(h^{3/2}).\]',
+            r'Multiplication by $\mathrm i/h$ leaves Hamiltonian differentiation'
+            r' with error $O(\sqrt h)$',
+        ),
+        'marked transport': (
+            r'$\mathcal D_J$ a fundamental set for $\Lambda_J\backslash G$',
+            r'$J_r=\mathrm d\varpi(r\,\cdot)/\mathrm d\varpi$',
+            r"$J'=rJr^{-1}$", r'$[\Lambda:\Lambda_J]=1/\vol(J)$',
+            r'\begin{aligned}\norm{F}_J^2&=\vol(J)\int_{\mathcal D_J}\norm{F(g,m)}^2\dd\varpi(g),\\'
+            r"(U_r F)(g,m)&=\left(\frac{\vol(J')}{\vol(J)}J_r(g)\right)^{1/2}"
+            r'\iota_r(g)F(rg,r\cdot m)\end{aligned}',
+            r"from level $J'$ to $J$", r'$K_0=K_p$', r'$r\mathcal D_J$',
+            r"squared norm ratio is $\vol(J)/\vol(J')$",
+            r'$p^{-d/2}$ for the dilation',
+            r'\[\int_x\sum_{e:x\to y}\norm{U_e F(y)}^2'
+            r'=\int_y\sum_{e^\vee:y\to x}\norm{F(y)}^2'
+            r'=d_{\delta^\vee}\norm F^2=d_\delta\norm F^2 ,\]',
+            r'\[\Big\|\sum_s\Pi_s U_s v_s\Big\|^2'
+            r'\le \Big\|\sum_s\Pi_s\Big\|\sum_s\norm{U_s v_s}^2 .\]',
+            r'$\sqrt{rs}$ by Cauchy--Schwarz',
+            r'$K_b\cap aK_ba^{-1}$ and $K_b\cap a^{-1}K_ba$',
+            r'Conjugation by $a^{-1}$ identifies them', r'$(o,ao)$ to $(x,y)$',
+            r'We choose bases at a root with probability Haar law',
+            r"$\beta'=\beta a$ for the reversed edge $(o,a^{-1}o)$",
+            r"The same $\beta'=\beta a$ serves for both $i$ and $j$",
+        ),
+        'two reversals': (
+            r"$b_R(S)=\Pi_{p^{-1}R}v_S$",
+            r'\begin{aligned}\int_M\sum_{R\sim M}\Big\|\sum_{S\supset M+R} b_R(S)\Big\|^2'
+            r'&=p\int_R\norm{I_R b_R}_2^2,\\'
+            r'\int_R\sum_S\norm{b_R(S)}^2'
+            r"&=\int_S\sum_{E'\in\mathcal L(S)}\norm{\Pi_{E'}v(S)}^2 .\end{aligned}",
+            r'$p^{-1}S/S$', r'$S\in\mathcal L(R)$', r'incidence in $p^{-1}R/R$',
+            r'projection sum of cost $O(p)$', r'at weight $p^{-3/2}$',
+            r'$S$ has index $p^2$ over both $M$ and $R$', r'$p\langle S,S\rangle\subseteq\Z_p$',
+            r"$pS\subset R\subset S$ makes $E'/S$ Lagrangian",
+            r'$(M+R)/R$ has $p$ lifts', r"$(R,S)\leftrightarrow(S,E')$ the inverse is $R=pE'$",
+            r'reverse degree $O(p^{\dim W})$', r"With $R=pE'$", r'$S\supset M+R$',
+            r'$p^{-3}\int_R p\,\norm{I_R b_R}_2^2$',
+            r'\frac{p(p+1)^2}{d_{\rm Lag}}\Big\|\sum_S b_R(S)\Big\|^2',
+            r"$(R,S)$ to $(S,E'=p^{-1}R)$",
+            r'\[\int_R\sum_S\norm{b_R(S)}^2'
+            r"=\int_S\sum_{E'\in\mathcal L(S)}\norm{\Pi_{E'}v(S)}^2\ll p\norm v^2 .\]",
+            r'For an output cutoff the complete sums on enlarged root sets give upper bounds',
+        ),
+        'rational sheets': (
+            r'A(g)=gE \qquad\text{or}\qquad A(g)=gPg^{-1}',
+            r'$A(rg)=B A(g)$', r'$A(rg)=B A(g) B^{-1}$', r'$\Ad(B)A(g)$',
+            r'$r=\diag(pI_3,I_3)/\sqrt p$', r'$\R e_1$ defined over $\Q$',
+            r'$re_1=\sqrt p\,e_1$ is irrational',
+            r'No such rationality assertion is made for tensors of nonzero scalar weight',
+            r'\one_{\{b\cdot M=A(brg)\}}=\one_{\{M=A(rg)\}}',
+            r'\sum_b c_b v_{br,b\cdot M}(g)'
+            r'=\one_{\{M=A(rg)\}}\sum_b c_b v_{br}(g)=a v_{r,M}(g)',
+        ),
+        'leaf classes': (
+            r'equalities of projective classes',
+            r'\Phi(xw)=(L_{w^{-1}})_*\Phi(x),\qquad \Phi(T_0x)=(\delta_1)_*\Phi(x)',
+            r'each pushforward on the right is divided by its mass on that ball',
+        ),
+    }
+    for name, formulas in groups.items():
+        for formula in formulas:
+            check(text.count(tokens(formula)) == 1, 'main.tex', name, formula)
+    check(text.count(tokens(r"$E'=p^{-1}R$")) == 2, 'both definitions of the enlargement')
+    check(text.count(tokens(r'p^{-3}p(2p)O(p)=O(1)')) == 2, 'both incidence budgets')
+    check(text.count(tokens(r'\norm{I_R|_{\one^\perp}}^2\le2p')) == 2, 'both incidence bounds')
+    print('PASS main.tex conventions and formulas in', len(groups), 'groups (text only)')
 
 
 def basis(vectors, p):
@@ -42,8 +135,8 @@ def lines(plane, p):
     return ans
 
 
-def lagrangians_by_rref(g, p):
-    """Enumerate free rows in Grassmannian cells, testing isotropy separately."""
+def grassmannian(g, p):
+    """All g-planes in dimension 2g, by independent free coordinates."""
     for pivots in combinations(range(2*g), g):
         free = [(i, j) for i, c in enumerate(pivots)
                 for j in range(c+1, 2*g) if j not in pivots]
@@ -51,9 +144,14 @@ def lagrangians_by_rref(g, p):
         for choices in product(range(p), repeat=len(free)):
             for (i, j), v in zip(free, choices):
                 a[i][j] = v
-            if all(sum(u[i]*v[g+i]-v[i]*u[g+i] for i in range(g)) % p == 0
-                   for u, v in combinations(a, 2)):
-                yield tuple(map(tuple, a))
+            yield tuple(map(tuple, a))
+
+
+def lagrangians_by_rref(g, p):
+    for a in grassmannian(g, p):
+        if all(sum(u[i]*v[g+i]-v[i]*u[g+i] for i in range(g)) % p == 0
+               for u, v in combinations(a, 2)):
+            yield a
 
 
 def prod(xs):
@@ -152,7 +250,8 @@ def check_centralizers():
             for b in range(a+1):
                 score = ((g-1)*a + b + (g-2)*b) if a != b else (2*g-2)*a
                 check(score < g*a+(g-1)*b, "no-transvection saving", g, a, b)
-    print("PASS centralizer bounds through rank 20", tests, "direct Weyl maxima", direct)
+    print("PASS sorted weights to rank 20 and substituted saving inequality", tests)
+    print("PASS direct Weyl maxima, ranks 2-5 and total weights 1-5", direct)
 
 
 def poly(a, b):
@@ -223,9 +322,11 @@ def check_local_polynomials():
 
 def check_weighted_levels():
     trials = 0
-    for m, n in ((4, 5), (6, 4), (8, 3), (12, 3)):
-        for w in ([1]+[n]*m, [1]+[(3*i+1) % n + 1 for i in range(m)],
-                  [1]*(m+1)):
+    for m, n in ((4, 5), (6, 4), (8, 3), (12, 3), (16, 3)):
+        start = trials
+        peak = 0
+        middle = [2, 3]*8 if m == 16 else [(3*i+1) % n + 1 for i in range(m)]
+        for w in ([1]+[n]*m, [1]+middle, [1]*(m+1)):
             loads = Counter()
             for e in product(range(m+1), repeat=n):
                 b = [sum(x >= i for x in e) for i in range(m+1)]
@@ -240,12 +341,15 @@ def check_weighted_levels():
                         inverse = sum(x >= i for x in y)
                         check(w[i]*inverse <= 2*w[j]*b[j], m, w, e, i, j)
                         loads[i, j, y] += Q(w[i], w[j]*b[j])
-                        # Logarithmic input height 0 maps to output j and
-                        # comes from height j-i under an i-fold coisometry.
-                        check(y[place]-i == level-j and (j-i)+i == j, "shift")
+                        check(y[place]-i == level-j, "output level")
                         trials += 1
-            check(max(loads.values()) <= 2, "summed preimage budget")
-    print("PASS all grouped level reversals in finite boxes", trials)
+            peak = max(peak, max(loads.values()))
+            check(peak <= 2, "summed preimage budget", m)
+        if m == 16:
+            check((trials-start, peak) == (682896, 2), "degree 16", trials-start, peak)
+            print("PASS degree-16 box, 3 places,", trials-start, "changes, peak load", peak)
+    check(trials == 584548+682896, "five grouped boxes", trials)
+    print("PASS grouped preimage loads in five boxes, total changes", trials)
 
 
 def rho_pair(rank, typ):
@@ -253,20 +357,20 @@ def rho_pair(rank, typ):
 
 
 def sign_and_residual():
-    for q in (Q(11, 10), Q(3, 2), Q(2)):
+    # Substitution and comparison with index zero, not an orthogonality test.
+    for step in (Q(11, 10), Q(3, 2), Q(2)):
         for i, j in product(range(17), repeat=2):
             ci, cj = Q(3 + i, 2), Q(1 + j, 3)
-            wi, wj = ci**2*q**i, cj**2*q**j
-            # q here stands for the base raised to the slope.
-            check((ci/cj)**2 == (wi/wj)*q**(j-i), 'positive exponent', i, j)
-            check((ci/cj)**2 * q**(-(j-i)) == wi/wj, 'slope cancellation')
+            # step is the gap dilation raised to the slope.
+            wi, wj = ci**2*step**i, cj**2*step**j
+            check((ci/cj)**2 == (wi/wj)*step**(j-i), 'positive exponent', i, j)
     for p, n in product((3, 5, 11), range(1, 8)):
         w = (1, p, n, 2)
         for e in product(range(4), repeat=n):
             b = [sum(x >= i for x in e) for i in range(4)]
             j = max(range(4), key=lambda i: w[i]*b[i])
             check(2*n <= 2*w[j]*b[j], 'residual budget')
-    print('PASS positive slope and error averaging')
+    print('PASS slope identity by substitution and comparison with index zero')
 
 
 def gaussian(n, r, p):
@@ -358,14 +462,248 @@ def dot(x,y,p):
     return sum(a*b for a,b in zip(x,y)) % p
 
 
+def lift_conventions():
+    """Finite examples only. No passage to packet or conditional limits."""
+    mu = (Q(1, 8), Q(1, 4), Q(3, 8))
+    c = min(3*x for x in mu)
+    check((sum(mu), c) == (Q(3, 4), Q(3, 8)), 'mass before normalization')
+    # In rank one a symmetric Hamiltonian matrix is [[a,b],[b,-a]].
+    # The trace pairing has Gram matrix 2I. Test the dual basis and
+    # the simultaneous inverse adjoint action for a 3-4-5 rotation.
+    def pairing(x, y):
+        return 2*(x[0]*y[0]+x[1]*y[1])
+
+    def inverse_action(x):
+        a, b = x
+        return (Q(-7*a+24*b, 25), Q(-24*a-7*b, 25))
+
+    for i, j in product(range(2), repeat=2):
+        u, v = (1-i, i), (Q(1-j, 2), Q(j, 2))
+        check(pairing(u, v) == pairing(inverse_action(u), inverse_action(v)) == (i == j),
+              'dual coordinates and trace pairing')
+    check(pairing((1, 0), inverse_action((0, 1))) == Q(48, 25), 'inverse frame change')
+
+    # Left products for p_h=xi^2, a_h=(1+t)x^2 and formal h/i=t^2.
+    # On x^n the first-order term uses xD, D=t^2 d/dx.
+    for t in (Q(1, 5), Q(1, 9)):
+        for n in range(5):
+            pa = (1+t)*(n+2)*(n+1)*t**4
+            ap = n*(n-1)*t**4*(1+t)
+            bracket = 4*n*t**2
+            check(pa-ap == (1+t)*(t**2*bracket+2*t**4), 'left commutator')
+
+    # The normalized representative of an atomic leaf changes under
+    # both recentering and dilation, even when the class is transported.
+    leaf = {Q(0): 2, Q(3, 4): 3, Q(5, 4): 7}
+    for center, scale, expected in ((Q(3, 4), 1, 12), (0, 2, 2)):
+        moved = {scale*(x-center): mass for x, mass in leaf.items()}
+        unit_mass = sum(v for x, v in moved.items() if abs(x) < 1)
+        check(unit_mass == expected and Q(moved[0], unit_mass) in (Q(1, 4), 1),
+              'projective recentering')
+    print('PASS finite mass, trace duality, commutator and recentering examples')
+
+
+def rational_marks():
+    """Scalar cancellation for subspaces, projectors and the adjoint action."""
+    axes = range(6)
+    u, v = (1, 0, 0, 0, 1, 0), (0, 0, 0, 1, 0, 0)
+
+    def dual(x):
+        return tuple(-t for t in x[3:])+x[:3]
+
+    def projector(x, y):
+        xy = sum(a*b for a, b in zip(dual(x), y))
+        return [[Q(y[i]*dual(x)[j]-x[i]*dual(y)[j], xy) for j in axes] for i in axes]
+
+    def conjugate(matrix, diagonal):
+        return [[diagonal[i]*matrix[i][j]/diagonal[j] for j in axes] for i in axes]
+
+    for p in (3, 7):
+        # r=B/sqrt(p). Record the coefficient of sqrt(p) exactly.
+        b = (Q(p),)*3+(Q(1),)*3
+        root_coeff = tuple(x/p for x in b)
+        check(isqrt(p)**2 != p and root_coeff[0] == 1, 'irrational image of e1')
+        bu, bv = [tuple(b[i]*x[i] for i in axes) for x in (u, v)]
+        # Normalizing the first nonzero coordinate removes the irrational
+        # factor. This mixed line really moves.
+        ray = tuple(root_coeff[i]*u[i]/root_coeff[0] for i in axes)
+        check(ray == tuple(x/bu[0] for x in bu) != u, 'rational image line')
+        P = projector(u, v)
+        moved = conjugate(P, b)
+        check(moved == projector(bu, bv) != P, 'projector from the transported plane')
+        # Conjugacy alone would also hold for a signed, non-idempotent map.
+        for matrix, pair in ((P, (u, v)), (moved, (bu, bv))):
+            for x in pair:
+                check(tuple(sum(a*t for a, t in zip(row, x)) for row in matrix) == x,
+                      'projector fixes both basis vectors')
+            check([[sum(row[k]*matrix[k][j] for k in axes) for j in axes] for row in matrix]
+                  == matrix, 'idempotent projector')
+        check(conjugate(moved, tuple(1/x for x in b)) == P, 'inverse rational projector')
+        X = [[Q(x*y) for y in dual(u)] for x in u]
+        check(conjugate(X, b) == [[x*y/p for y in dual(bu)] for x in bu],
+              'adjoint on a transvection line')
+
+    # The two branches move the sheet differently. Include cancellation
+    # at a zero index and a nonzero eigen-equation on the marked graph.
+    for f, g in ((1, -1), (3, 5)):
+        for m in (0, 1):
+            moved = f*(m == 0)+g*((1-m) == 1)
+            check(moved == (f+g)*(m == 0), 'marked sheet equation', f, g, m)
+    print('PASS scalar-invariant rational marks and a zero-index sheet equation')
+
+
+def marked_transport():
+    """Finite charts with counting lifts, unequal sheet indices and atomic masses."""
+    # At index n the chart consists of n copies of each base atom. The
+    # value divided by the square root of the reference mass is equivariant.
+    idx = range(12)
+    def norm2(index, weights, f):
+        return sum((w*x)**2 for w, x in zip(weights, f))/Q(index)
+
+    def pull(index, target, w, z, perm, f):
+        # w,z are square roots of the source and target atom masses.
+        factor = Q(isqrt(index), isqrt(target))
+        return [factor*Q(z[y], w[x])*f[y] for x, y in enumerate(perm)]
+
+    w, z = [i+1 for i in idx], [1+(5*i+2) % 13 for i in idx]
+    perm = [(5*i+3) % 12 for i in idx]
+    inv = [perm.index(i) for i in idx]
+    f = [Q((i % 3)-1, z[i]) for i in idx]
+    check(norm2(4, z, f) == 2, 'four-sheet refinement')
+    g = pull(1, 4, w, z, perm, f)
+    check(norm2(1, w, g) == 2, 'volume and density normalization')
+    check(pull(4, 1, z, w, inv, g) == f, 'inverse marked transport')
+
+    # A transitive edge orbit with two conditional bases per oriented
+    # edge. A three-cycle distinguishes a from its inverse. All columns
+    # use the same basis after reversal, even for off-diagonal entries.
+    roots = range(4)
+    a = (1, 2, 0, 3)
+    wt, val = (1, 2, 5, 7), (2, -1, 0, 3)
+    def at(x, y):
+        return Q(wt[y], wt[x])*val[y]
+
+    def gram(beta, i, j):
+        x = beta[0]
+        return wt[x]**2*at(x, beta[i])*at(x, beta[j])
+
+    forward, reverse = defaultdict(set), defaultdict(set)
+    for beta in permutations(roots):
+        x, y = beta[0], beta[a[0]]
+        forward[x, y].add(tuple(beta[k] for k in a))
+        reverse[beta[a.index(0)], x].add(beta)
+    check(forward == reverse and all(len(bases) == 2 for bases in forward.values()),
+          'conditional bases under edge reversal')
+    degrees = Counter(x for x, y in forward)
+    check(degrees == Counter(y for x, y in reverse) == {x: 3 for x in roots},
+          'two degrees')
+    # Compare every integrated Gram entry before and after the root move.
+    for i, j in product(roots, repeat=2):
+        check(sum(gram(beta, a[i], a[j]) for beta in permutations(roots))
+              == sum(gram(beta, i, j) for beta in permutations(roots)), 'Gram reversal')
+    left = sum(wt[x]**2*at(x, y)**2 for x, y in forward)
+    right = sum((wt[y]*val[y])**2 for x, y in reverse)
+    check(left == right == 3*sum((w*v)**2 for w, v in zip(wt, val)), 'integrated degrees')
+    # Four rank-one projections in two orthonormal bases sum to 2I.
+    for x in roots:
+        vectors = [(at(x, y), at(x, (y+1) % 4)) for y in roots]
+        total = [Q(0), Q(0)]
+        for (u, v), (i, j) in zip(vectors, ((1, 0), (0, 1), (1, 1), (1, -1))):
+            coef = (u*i+v*j)/(i*i+j*j)
+            check((u-coef*i)*i+(v-coef*j)*j == 0, 'orthogonal projection residual')
+            total[0] += coef*i
+            total[1] += coef*j
+        check(sum(t*t for t in total) <= 2*sum(u*u+v*v for u, v in vectors),
+              'projection row bound')
+    print('PASS finite marked transport, two marginal degrees and common reversed bases')
+
+
+def lattice_reversals():
+    """Count the two reversals separately at R and S in symplectic dimension four."""
+    def pairing(u, v):
+        return u[0]*v[2]+u[1]*v[3]-u[2]*v[0]-u[3]*v[1]
+
+    for p in (3, 7):
+        points = projective(4, p)
+        lags = list(lagrangians_by_rref(2, p))
+        d = (p+1)*(p*p+1)
+        rows = defaultdict(set)
+        for j, lag in enumerate(lags):
+            for line in lines(lag, p):
+                rows[line].add(j)
+        values = [j % 11-4 for j in range(d)]
+        lifted = full = cutoff = flags = neighbors = 0
+        for w in points:
+            # A neighbor M retains w-perp and adjoins w/p+t. Two t's
+            # give the same lattice precisely modulo the retained sublattice.
+            cosets = Counter(pairing(w, t) % p for t in product(range(p), repeat=4))
+            check(cosets == {j: p**3 for j in range(p)}, 'neighbor lift quotient', p)
+            # M lies in S iff w/p lies there. Test this using the annihilator
+            # of S/R, independently of the projective charts in rows.
+            incident = {j for j, (u, v) in enumerate(lags)
+                        if pairing(w, u) % p == pairing(w, v) % p == 0}
+            check(incident == rows[w] and len(incident) == p+1, 'containment of M+R')
+            full += sum(values[j] for j in rows[w])**2
+            for lift in cosets:
+                neighbors += 1
+                flags += len(incident)
+                term = sum(values[j] for j in incident)**2
+                lifted += term
+                if (lift+sum(w)) % 2 == 0:
+                    cutoff += term
+        check((neighbors, flags) == (p*d, p*d*(p+1)), 'neighbors and triples', p)
+        check(0 < cutoff < lifted == p*full, 'lift multiplicity and output cutoff', p)
+
+        # At S with pairing scaled by 1/p, test all pS < R < S.
+        # Self-duality at index p^2 amounts to integrality. Multiplication
+        # by p identifies E'/S with R/pS. Compare the entire two lists.
+        reversed_labels = set()
+        candidates = 0
+        for u, v in grassmannian(2, p):
+            candidates += 1
+            if pairing(u, v) % p == 0:
+                enlarged = tuple(tuple(Q(t, p) for t in row) for row in (u, v))
+                reverse = tuple(tuple(p*t for t in row) for row in enlarged)
+                check(reverse == (u, v), "inverse R=pE'")
+                reversed_labels.add(frozenset(lines([tuple(map(int, row)) for row in reverse], p)))
+        check(candidates == gaussian(4, 2, p), 'all intermediate planes', p)
+        check(len(reversed_labels) == d and
+              reversed_labels == {frozenset(lines(lag, p)) for lag in lags},
+              'second reversal has no lift factor', p)
+        multiplicity = Counter(w for label in reversed_labels for w in label)
+        check(multiplicity == {w: p+1 for w in points}, 'primitive frequencies', p)
+        # Depth one uses the involution with eigenvalues +/-1. Greater
+        # depths use the observed nonzero frequency counts.
+        depth_one = [Q(d+(p+1)*(p*p*sign-1), p*p) for sign in (-1, 1)]
+        cost = max(depth_one + list(multiplicity.values()))
+        check(min(depth_one) == 0 and cost == 2*(p+1), 'projection sum', p)
+        check(Q(1, p**3)*p*(2*p)*cost <= Q(16, 3), 'weighted reverse cost', p)
+        print('PASS two lattice reversals at', p, 'neighbors', neighbors, 'triples', flags,
+              'reverse labels', len(reversed_labels))
+
+
 def incidence_and_forms():
     for p in (3,5,7):
         # Symplectic incidence, with powers computed by intersections.
         pts = projective(4,p)
         pairs = Counter()
-        for lag in lagrangians_by_rref(2,p):
+        line_sums = Counter()
+        labels = []
+        for index, lag in enumerate(lagrangians_by_rref(2,p)):
             ls = lines(lag,p)
             pairs.update(product(ls,ls))
+            labels.append(1 + index % 11)
+            for line in ls:
+                line_sums[line] += labels[-1]
+        # Separate the constant and centered vectors in the incidence norm.
+        degree = (p+1)*(p*p+1)
+        check(len(pts) == len(labels) == degree, 'Lagrangian degree')
+        avg = Q(sum(labels), degree)
+        centered = sum((s-(p+1)*avg)**2 for s in line_sums.values())
+        constant = Q(p*(p+1)**2, degree)*sum(labels)**2
+        check(p*sum(s*s for s in line_sums.values()) == constant + p*centered,
+              'line lifts and constant projection', p)
+        check(centered <= 2*p*sum((x-avg)**2 for x in labels), 'incidence on constants perp', p)
         perp = [{j for j,y in enumerate(pts) if not dot(x, y[2:]+tuple(-t for t in y[:2]),p)}
                 for x in pts]
         for i,x in enumerate(pts):
@@ -392,7 +730,7 @@ def incidence_and_forms():
                 check(len(zero) <= 2*p+1 and len(rad) <= p+1,'form degrees')
                 check(sum(m<=zero for m in planes) <= 2 and sum(m<=rad for m in planes) <= 1,
                       'reverse form degrees')
-    print('PASS both incidence squares and primitive ternary restrictions')
+    print('PASS incidence at 3,5,7 and nonzero ternary forms at 3,5')
 
 
 def heisenberg_checks():
@@ -422,7 +760,7 @@ def heisenberg_checks():
                        for row,col in planes for s,t in vs)
         check(counts[(0,)*4] == (q+1)*(q*q+1) and len(counts)==q**4,'lagrangian sum')
         check(all(v==q+1 for k,v in counts.items() if any(k)), 'loss p+1')
-    print('PASS phase cancellation, missing projection and horizontal multiplicity')
+    print('PASS phase histograms mod 3,5,7,9 and field-only projections at 3,5,7')
 
 
 def unilateral():
@@ -454,7 +792,85 @@ def unilateral():
         tv=add(u(v),b(v),b(a(v)),b(d(v)))
         eq(b(tv),add(v,b(b(v)),b(b(a(v))),ast(v)))
         eq(add(b(b(u(v))),scale(-1,u(b(b(v))))),(v[1],)+(0,)*39)
-    print('PASS unilateral identities including level zero')
+    print('PASS scalar shifts, first 20 of 40 output levels including zero')
+
+
+def block_shifts():
+    """Noncommuting integer blocks. Retain all input columns and level zero."""
+    def block(m):
+        return tuple(tuple((m**(1+i)+3*j+2*i*j) % 11-5 for j in range(3)) for i in range(3))
+
+    def tr(M):
+        return tuple(zip(*M))
+
+    def act(M, v):
+        return tuple(tuple(i*x+j*y+k*z for i, j, k in M) for x, y, z in v)
+
+    def add(*vs):
+        return tuple(tuple(map(sum, zip(*rows))) for rows in zip(*vs))
+
+    def neg(v):
+        return tuple(tuple(-x for x in row) for row in v)
+
+    zero = (0, 0, 0)
+    def U(v):
+        return (zero,)+v[:-1]
+
+    def B(v):
+        return v[1:]+(zero,)
+
+    def B2(v):
+        return B(B(v))
+
+    def eq(a, b, name):
+        # B^2 A^* A can carry the artificial top boundary down two levels.
+        check(a[:-3] == b[:-3], 'block identity', name, len(a))
+
+    H, J, D = map(block, (2, 3, 5))
+    for M, N in combinations((H, J, D), 2):
+        check(act(M, tr(N)) != act(N, tr(M)), 'noncommuting test blocks')
+
+    def A(v):
+        return add(act(H, v), U(act(tr(H), v)))
+
+    def adj(v):
+        return add(act(tr(H), v), B(act(H, v)))
+
+    def T(v):
+        return add(A(v), adj(v))
+
+    def first(v):
+        return add(act(H, v), U(act(J, v)), U(U(act(tr(D), v))))
+
+    def second(v):
+        return add(act(D, v), U(act(tr(J), v)), U(U(act(tr(H), v))))
+
+    def siegel(v):
+        return add(U(v), B(v), B(first(v)), B(second(v)))
+
+    columns = 0
+    for n in (5, 9, 17, 40):
+        for k in range(3*n):
+            v = tuple(tuple(int(3*j+i == k) for i in range(3)) for j in range(n))
+            aa = adj(A(v))
+            eq(B(A(v)), adj(v), 'BA')
+            eq(B(aa), adj(adj(v)), 'BA*A')
+            eq(B(T(v)), add(adj(v), B(adj(v))), 'BT')
+            eq(adj(T(v)), add(aa, B(aa)), 'A*T')
+            eq(B(T(T(v))), add(aa, B(aa), B(aa), B2(aa)), 'BT^2')
+            ast = add(act(tr(H), v), B(act(tr(J), v)), B2(act(D, v)))
+            dst = add(act(tr(D), v), B(act(J, v)), B2(act(H, v)))
+            eq(B2(first(v)), dst, 'first reflection')
+            eq(B2(second(v)), ast, 'second reflection')
+            eq(B(siegel(v)), add(v, B2(v), B2(first(v)), ast), 'Siegel BT')
+            boundary = (v[1],)+(zero,)*(n-1)
+            eq(add(B2(U(v)), neg(U(B2(v)))), boundary, '[B^2,U]')
+            eq(add(B2(siegel(v)), neg(siegel(B2(v)))),
+               add(act(tr(H), boundary), boundary, act(tr(D), boundary)), '[T,1-B^2]')
+            columns += 1
+    check(columns == 213, 'block input count')
+    print('PASS noncommuting 3x3 blocks, all', columns, 'inputs, top three output levels omitted')
+
 
 def shift(x,y,k=1):
     return tuple(a+k*b for a,b in zip(x,y))
@@ -589,7 +1005,8 @@ def check_moments():
         check(squares(2,j,zero)[1]==expected,'B2 tensor square')
         face={k[1:]:m for k,m in squares(3,j+1,zero)[1].items() if k[0]==2}
         check(face==expected,'top face',j,face)
-    tests=0
+    tests = growth = lower = 0
+    distinct = set()
     for p in (3,5,11,101,1009,10007):
         exps={j:squares(3,j,Q(1,p)) for j in (1,2,3)}
         for j in exps:
@@ -603,6 +1020,7 @@ def check_moments():
             rows=eval_sp2(t,p)
             var={}
             for j,expansion in exps.items():
+                distinct.add((p, j, t))
                 m1,m2,m4=(sum(c*compressed(a,p,rows) for a,c in table.items())
                           for table in expansion)
                 scale2=1 if j==1 else p*p*(1+abs(t) if j==2 else 1)
@@ -610,21 +1028,25 @@ def check_moments():
                 check(m2>=m1*m1 and m4>=m2*m2,'compressed moment',p,j,t)
                 if j==2 or (j==3 and abs(t)<=5):
                     check(m4<=10**6*scale2**2,'fourth growth sample',p,j,t)
+                    growth += 1
                 tests+=1
             if p>=101:
                 check(max(var[2],var[3] if abs(t)<=5 else 0)>Q(1,10),
-                      'two-step uniform sample',p,t,var)
+                      'scaled variance sample',p,t,var)
+                lower += 1
             if p==10007 and t==-1:
                 check(abs(var[2])<Q(1,100) and abs(var[3]-1)<Q(1,100),
                       'endpoint variance',var)
-    print('PASS exact type B products and compressed moments including t=-1',tests)
+    check((tests, len(distinct), growth, lower) == (144, 132, 88, 24), 'compressed sample counts')
+    print('PASS raw moment inequalities,', tests, 'iterations,', len(distinct), 'distinct triples')
+    print('PASS restricted growth samples, raw fourth', growth, 'scaled variance', lower)
 
 
 def moment_identity_certificate():
     """Polynomial identity test. After multiplying by q^4, the degrees
-    are at most 40 in q=1/p and 4 in s. See section 12.
+    are at most 40 in q=1/p and 4 in s. See Appendix A.
     """
-    cases=0
+    cases=Counter()
     for p in range(2,43):
         q=Q(1,p)
         for j in (1,2):
@@ -645,8 +1067,9 @@ def moment_identity_certificate():
                 else:
                     check(var==1-q**4,'endpoint variance',q)
                     check(centered==(1-q**4)*(3+q**4+q**8),'endpoint fourth',q)
-                cases+=1
-    print('PASS polynomial identity certificate for centered moments',cases)
+                cases[j]+=1
+    check(cases == {1: 205, 2: 41}, 'specialized interpolation nodes')
+    print('PASS trivial Sp4 centered moments: Z at 205 nodes, Y2 at s=0 at 41 nodes')
 
 
 def multiply_z(n, typ, q):
@@ -669,6 +1092,44 @@ def multiply_z(n, typ, q):
             r = counts[new]+1 if new else 2*zeros+2
             out[tuple(sorted(parts, reverse=True))] = (1-q**r)/(1-q)
     return {k: v for k, v in out.items() if v}
+
+
+def variance_checks():
+    """Check endpoint compression of the ambient square on rational data."""
+    tests = 0
+    for p in (3, 5, 7, 11):
+        q = Q(1, p)
+        # Eliminate the length-two rows using the folded products, without
+        # assuming that the rank-two character is the normalized degree.
+        sq = {n: squares(n, 1, q)[1] for n in (1, 2, 3)}
+        vals = (-p, -1-q, 0, Q(2, 3), p+1)
+        for x, y, t in product(vals, repeat=3):
+            plane = {(0,): 1, (1,): t}
+            four = {(0, 0): 1, (1, 0): x, (1, 1): y}
+            for n, z, data in ((1, t, plane), (2, x, four)):
+                row = (2,)+(0,)*(n-1)
+                check(sq[n][row] == 1, 'monic row', n)
+                data[row] = z*z-sum(c*data[a] for a, c in sq[n].items() if a != row)
+            second = 0
+            for lam, coeff in sq[3].items():
+                for j in set(lam):
+                    rest = list(lam)
+                    rest.remove(j)
+                    cost = rho_pair(3, lam)-rho_pair(2, rest)-j
+                    second += coeff*q**cost*four[tuple(rest)]*plane[j,]
+            var = second-(q*x+q*q*t)**2
+            check(var == (1-q**4)*(1+q)+(1-q)*q*q*x*t, 'general variance', p, x, y, t)
+            tests += 1
+    # Formal p = u^2 gives exact rational torus evaluations on the wall.
+    for u in map(Q, (2, 3, 5, 11)):
+        q = u**-2
+        for v in (u, 1/u):
+            x, y = (sum(c*u**i*v**j for (i, j), c in column_weights(2, h, q).items())
+                    for h in (1, 2))
+            check(x == 2*(u+1/u)+1-q*q, 'induced X', u, v)
+            check(y == u*u+2*u+4-q-2/u**3, 'induced Y', u, v)
+    check(tests == 500, 'variance cases')
+    print('PASS first variance on', tests, 'rational tuples and 8 repeated-coordinate evaluations')
 
 
 def normalized_degree(n, parts, q):
@@ -722,7 +1183,7 @@ def first_column_certificate():
 
 
 def weyl_cross_check():
-    tests = 0
+    rules = raw = 0
     for p in (3, 7):
         q = Q(1, p)
         for n in (1, 2, 3):
@@ -734,7 +1195,7 @@ def weyl_cross_check():
                     direct = to_hl(times_column(hl(typ, q), 1, q), q)
                     direct = {tuple(x for x in t if x): c for t, c in direct.items() if c}
                     check(direct == multiply_z(n, parts, q), 'Pieri versus Weyl', n, parts, q)
-                    tests += 1
+                    rules += 1
         rows = eval_sp2(p+1, p)
         coeffs = invariant_plane(q)
         for j in (1, 2, 3):
@@ -752,8 +1213,9 @@ def weyl_cross_check():
                 if r > 1:
                     check(moment >= previous**2, 'compressed raw moment', p, j, r)
                 previous = moment
-                tests += 1
-    print('PASS first-column rule versus Weyl products and split raw moments', tests)
+                raw += 1
+    check((rules, raw) == (34, 18), 'rule and power counts')
+    print('PASS first-column rule versus Weyl', rules, 'cases and split raw powers', raw)
 
 
 def determinant_terms(n, h, l):
@@ -792,6 +1254,42 @@ def two_column_weyl():
     print('PASS folded two-column formula versus odd orthogonal alternants', tests)
 
 
+def two_column_laurent():
+    """Compare all doubled Laurent coefficients after clearing the Weyl denominator."""
+    def alternant(top):
+        result = {}
+        for perm in permutations(top):
+            parity = sum(a < b for a, b in combinations(perm, 2))
+            for signs in product((-1, 1), repeat=len(top)):
+                exp = tuple(a*b for a, b in zip(perm, signs))
+                result[exp] = (-1)**parity*prod(signs)
+        return result
+
+    tests = 0
+    for n in (1, 2, 3):
+        weights = [(0,)*n] + [tuple(s*int(i == k) for i in range(n))
+                              for k in range(n) for s in (-2, 2)]
+        ext = {0: {(0,)*n: 1}}
+        for r in range(1, n+2):
+            ext[r] = Counter(tuple(map(sum, zip(*subset))) for subset in combinations(weights, r))
+        check(ext[n+1] == ext[n], 'exterior fold', n)
+        den = alternant(rho2(n))
+        for h in range(n+1):
+            for l in range(h+1):
+                char = Counter()
+                for i, j, c in determinant_terms(n, h, l):
+                    for a, b in product(ext[i], ext[j]):
+                        char[shift(a, b)] += c*ext[i][a]*ext[j][b]
+                top = tuple(d+2*(k < h)+2*(k < l) for k, d in enumerate(rho2(n)))
+                diff = Counter(alternant(top))
+                for a, b in product(den, char):
+                    diff[shift(a, b)] -= den[a]*char[b]
+                check(not any(diff.values()), 'Laurent alternant', n, h, l)
+                tests += 1
+    check(tests == 19, 'two-column shapes')
+    print('PASS full Laurent identities for', tests, 'two-column shapes')
+
+
 @lru_cache(None)
 def split_terms(h, l):
     """Equal-cost terms from all distinct row assignments to the plane."""
@@ -824,7 +1322,7 @@ def boundary_checks():
     # Quadratic forms on a chain are determined by singleton and comparable
     # two-point supports. Seven values suffice for all powers of theta.
     pairs = list(product(range(3), range(2)))
-    tests = 0
+    tests = combined = 0
     for (i, j), (u, v) in product(pairs, repeat=2):
         if i > u or j > v:
             continue
@@ -847,7 +1345,18 @@ def boundary_checks():
                 check(tuple(x-m[h]*m[l] for x in values) == residuals,
                       'two-column table', h, l, xi, t)
                 tests += 1
+            if not x01:
+                delta = {k: a-b for k, (a, b) in table.items()}
+                check(delta[1, 1] == -m0*(x11+t*t*m0), 'first square', xi, t)
+                check(t*t*delta[2, 2]+delta[3, 3] == t**4*(m2*m0-m1*m1),
+                      'combined squares', xi, t)
+                if t == 0:
+                    check((delta[2, 1], delta[2, 2]) == (-m3*m0, -m3*m1),
+                          'vanishing scale', xi)
+                combined += 1
+    check((tests, combined) == (756, 98), 'support counts')
     print('PASS split two-column table on comparable supports', tests)
+    print('PASS combined square identities with xi_01 zero', combined)
 
     chains = 0
     for k in (0, 1):
@@ -870,18 +1379,48 @@ def boundary_checks():
     print('PASS two scale ties and saturated or unsaturated last squares', chains, 'chains')
 
 
+def scale_checks():
+    """Use sixth powers to compare the scale candidates without rounding."""
+    pairs = list(product(range(3), range(2)))
+    lower, full = pairs[:-1], (2, 1)
+    tests = 0
+    for rest in product((0, 1, 3, 9), repeat=5):
+        a = dict(zip(pairs, (1,)+rest))
+        if a[full] <= max(a[k] for k in lower):
+            scale6 = Q(1)
+        else:
+            scale6 = max(Q(a[k], a[full])**(6//(3-sum(k))) for k in lower)
+        z6 = {k: a[k]**6*scale6**sum(k) for k in pairs}
+        top = max(z6.values())
+        check(0 < scale6 <= 1 and max(z6[k] for k in lower) == top, 'earlier pair', a)
+        if scale6 < 1 or a[full] == max(a[k] for k in lower):
+            check(z6[full] == top, 'full pair tie', a)
+        tests += 1
+    check(tests == 1024, 'scale cases')
+    print('PASS one-scale choice including zero entries and ties', tests)
+
+
 def main():
+    check_manuscript(Path(__file__).with_name('main.tex').read_text(encoding='utf-8'))
+    lift_conventions()
+    rational_marks()
+    marked_transport()
+    lattice_reversals()
     sign_and_residual()
     parabolic_checks()
     incidence_and_forms()
     heisenberg_checks()
     unilateral()
+    block_shifts()
     moment_identity_certificate()
     check_moments()
+    variance_checks()
     first_column_certificate()
     weyl_cross_check()
     two_column_weyl()
+    two_column_laurent()
     boundary_checks()
+    scale_checks()
     check_local_polynomials()
     check_weighted_levels()
     check_centralizers()

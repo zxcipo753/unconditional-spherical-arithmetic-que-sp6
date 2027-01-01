@@ -1,4 +1,16 @@
+The manuscript (main.pdf and main.tex) is licensed under CC BY 4.0. The verification code (verify.py), documentation and metadata are licensed under MIT.
+
+Manuscript
+
+Copyright (c) 2027 Qian Peng and Peiwei Wu
+
+The Creative Commons Attribution 4.0 International license applies to
+main.pdf and main.tex. The license terms are available at
+https://creativecommons.org/licenses/by/4.0/legalcode
+
 MIT License
+
+This grant covers verify.py, the documentation and the metadata.
 
 Copyright (c) 2027 Qian Peng and Peiwei Wu
 

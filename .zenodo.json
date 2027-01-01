@@ -2,7 +2,7 @@
   "title": "Unconditional arithmetic quantum unique ergodicity for spherical cusp forms on Sp_6 at full level",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "description": "We propose a proof of unconditional arithmetic quantum unique ergodicity for full-level spherical Hecke-Maass cusp forms on the symplectic group of degree three. For normalized joint eigenfunctions of the invariant differential operators and the spherical Hecke algebras at all finite primes, the mass measures converge weakly to invariant probability as the Laplace eigenvalue tends to infinity. Every ordered frame limit has full mass and is Haar. The assertion includes repeated and zero spectral coordinates and requires neither bounds on finite Satake parameters nor exclusions of cuspidal packets. We control escape of mass by marking rational isotropic subspaces and comparing Hecke translates at different cusp heights. The same estimates exclude isotropic subspaces carried by a limiting measure. Conditional measures on expanding leaves relate arithmetic return estimates to unipotent invariance. When only one spectral coordinate moves, information from both time directions yields a rational symplectic plane in the absence of this invariance. We rule out such a plane by computing the second and fourth centered moments of three Hecke operators on the locus where its projector is integral.",
+  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25868322). We present a proof of arithmetic quantum unique ergodicity for full-level spherical Hecke-Maass cusp forms on the symplectic group of degree three. For normalized joint eigenfunctions of the invariant differential operators and the spherical Hecke algebras at every finite prime, the mass measures converge weakly to invariant probability as the Laplace eigenvalue tends to infinity. Every ordered frame limit, formed by averaging over the compact centralizer of the limiting diagonal, is Haar probability. This includes repeated and zero spectral coordinates. We assume no bound on finite Satake parameters and exclude no cuspidal packets. Comparing Hecke translates at different cusp heights prevents escape of mass. The same estimates exclude a fixed nonzero real isotropic subspace whose image under the frame is rational on a set of positive limiting mass. Conditional measures on expanding leaves relate arithmetic returns to unipotent invariance. When only one pair moves, two-sided returns force a fixed symplectic plane to become rational under frame transport if leaf symmetry fails. On the locus where its projector is integral, limiting second-moment comparisons and a common fourth-moment bound exclude the plane. For all sufficiently large primes we select one of three Hecke operators at each auxiliary spectral point. Its variance is bounded away from zero and its fourth centered moment is at most a constant times the square of its variance. Closed formulas for both moments concern specializations with the trivial Sp_4 factor.",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -22,13 +22,27 @@
   ],
   "access_right": "open",
   "license": "cc-by-4.0",
+  "notes": "The manuscript (main.pdf and main.tex) is licensed under CC BY 4.0. The verification code (verify.py), documentation and metadata are licensed under MIT.",
   "publication_date": "2027-01-01",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "keywords": [
-    "quantum unique ergodicity",
-    "symplectic group",
-    "Hecke-Maass cusp forms",
+    "arithmetic quantum unique ergodicity",
+    "Sp_6",
+    "spherical Hecke-Maass cusp forms",
+    "escape of mass",
     "homogeneous dynamics",
-    "Ratner theory"
+    "spherical Hecke algebra"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25868322",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/zxcipo753/unconditional-spherical-arithmetic-que-sp6",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    }
   ]
 }
